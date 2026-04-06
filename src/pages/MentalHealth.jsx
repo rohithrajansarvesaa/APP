@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Brain, Wind, Sun, Calendar, Clock, X, Plus, Heart } from 'lucide-react';
 import { getMoodHistory, logMood, getBookings, addBooking } from '../services/healthService';
+import { analyzeSentiment } from '../services/aiService';
 
 const MOOD_EMOJIS = ['', '😞', '😕', '😐', '😊', '😄'];
 const MOOD_LABELS = ['', 'Low', 'Okay', 'Fine', 'Good', 'Great'];
@@ -45,8 +46,24 @@ export default function MentalHealth() {
     const [medRunning, setMedRunning] = useState(false);
     const [breathPhase, setBreathPhase] = useState('in');
     const [moodNote, setMoodNote] = useState('');
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [aiAnalysis, setAiAnalysis] = useState(null);
     const timerRef = useRef(null);
     const breathRef = useRef(null);
+
+    const handleAnalyzeJournal = async () => {
+        if (!moodNote.trim()) return;
+        setIsAnalyzing(true);
+        setAiAnalysis(null);
+        try {
+            const result = await analyzeSentiment(moodNote);
+            setAiAnalysis(result);
+        } catch (err) {
+            console.error('Failed to analyze', err);
+        } finally {
+            setIsAnalyzing(false);
+        }
+    };
 
     useEffect(() => {
         const today = new Date().toISOString().slice(0, 10);
@@ -139,7 +156,26 @@ export default function MentalHealth() {
                     <div className="mb-3">
                         <label>Add a note (optional)</label>
                         <textarea rows={2} value={moodNote} onChange={e => setMoodNote(e.target.value)} placeholder="What's on your mind?" style={{ resize: 'none' }} />
+                        <button className="btn-ghost" style={{ width: '100%', marginTop: 8, padding: 8, opacity: !moodNote.trim() ? 0.5 : 1 }} onClick={handleAnalyzeJournal} disabled={isAnalyzing || !moodNote.trim()}>
+                            {isAnalyzing ? '✨ Analyzing...' : '✨ Analyze Journal with AI'}
+                        </button>
                     </div>
+
+                    {aiAnalysis && (
+                        <AnimatePresence>
+                            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ background: 'rgba(56,189,248,.08)', border: '1px solid rgba(56,189,248,.2)', borderRadius: 8, padding: 16, marginBottom: 16, overflow: 'hidden' }}>
+                                <p style={{ fontSize: '.75rem', fontWeight: 600, color: 'var(--cyan)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}>AI Insight • {aiAnalysis.sentiment}</p>
+                                <p style={{ fontSize: '.9rem', fontStyle: 'italic', marginBottom: 12 }}>"{aiAnalysis.quote}"</p>
+                                <button className="btn-primary" style={{ padding: '6px 12px', fontSize: '.8rem' }} onClick={() => {
+                                    const med = MEDITATIONS.find(m => m.title === aiAnalysis.meditationSuggestion) || MEDITATIONS[0];
+                                    startMeditation(med);
+                                }}>
+                                    Try {aiAnalysis.meditationSuggestion}
+                                </button>
+                            </motion.div>
+                        </AnimatePresence>
+                    )}
+
                     <p className="chart-card-title" style={{ marginTop: 20 }}>📈 7-Day Mood Trend</p>
                     <ResponsiveContainer width="100%" height={140}>
                         <LineChart data={chartData}>

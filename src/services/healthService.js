@@ -77,19 +77,20 @@ export const addBooking = (b) => {
     save(K('bookings'), bs);
 };
 
-// ── Alerts ────────────────────────────────────────────────────
-const DEFAULT_ALERTS = () => [
-    { id: 'a1', type: 'medication', title: 'Morning Vitamin D', body: 'Take 1 tablet with breakfast', read: false, ts: Date.now() - 3600000 },
-    { id: 'a2', type: 'exercise', title: 'Workout Reminder', body: 'Schedule your first workout!', read: false, ts: Date.now() - 1800000 },
-    { id: 'a3', type: 'achievement', title: '🎉 Welcome aboard!', body: 'Complete your profile to get started.', read: false, ts: Date.now() },
-];
-export const getAlerts = () => {
-    const stored = load(K('alerts'), null);
-    if (stored) return stored;
-    // Seed default alerts only on first access
-    const defaults = DEFAULT_ALERTS();
-    save(K('alerts'), defaults);
-    return defaults;
+// ── Alerts & Settings ─────────────────────────────────────────
+
+export const getAlertSettings = () => load(K('alertSettings'), {
+    water: { enabled: false, start: '09:00', end: '18:00' },
+    goals: { enabled: false },
+    meals: [] // array of { id, type, time }
+});
+export const saveAlertSettings = (s) => save(K('alertSettings'), s);
+
+export const getAlerts = () => load(K('alerts'), []);
+export const addAlert = (a) => {
+    const as = getAlerts();
+    as.unshift({ ...a, id: `a_${Date.now()}`, read: false, ts: Date.now() });
+    save(K('alerts'), as);
 };
 export const markAlertRead = (id) => {
     const as = getAlerts(); const a = as.find(x => x.id === id); if (a) a.read = true; save(K('alerts'), as);
@@ -105,7 +106,7 @@ export const downloadReport = (user) => {
 
     const report = `
 ======================================
-  REVLINE — HEALTH REPORT
+  HEALTHY HORIZON — HEALTH REPORT
 ======================================
 Generated: ${new Date().toLocaleString()}
 User: ${user?.name || profile.name || 'Unknown'}

@@ -23,8 +23,8 @@ export default function Sidebar() {
     return (
         <aside className="sidebar">
             <div className="sidebar-logo">
-                <img src="/logo.png" alt="Revline Logo" style={{ width: 38, height: 38, objectFit: 'contain', borderRadius: 10 }} />
-                <span>Revline</span>
+                <img src="/logo.png" alt="Healthy Horizon Logo" style={{ width: 38, height: 38, objectFit: 'contain', borderRadius: 10 }} />
+                <span>Healthy Horizon</span>
             </div>
 
             <nav className="sidebar-nav">

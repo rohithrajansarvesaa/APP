@@ -37,16 +37,30 @@ export default function Dashboard() {
     const [alerts, setAlerts] = useState([]);
     const [mood, setMood] = useState(null);
     const [todayData, setTodayData] = useState(null);
+    const [yesterdayData, setYesterdayData] = useState(null);
 
     useEffect(() => {
         const hist = getActivityHistory();
         setActivity(hist.slice(-7));
         setTodayData(hist[hist.length - 1]);
+        if (hist.length > 1) {
+            setYesterdayData(hist[hist.length - 2]);
+        }
         setGoals(getGoals());
         setAlerts(getAlerts().filter(a => !a.read).slice(0, 3));
         const moodHist = getMoodHistory();
         setMood(moodHist[moodHist.length - 1]);
     }, []);
+
+    const getDelta = (todayVal, yesterdayVal) => {
+        if (typeof todayVal === 'number' && typeof yesterdayVal === 'number' && yesterdayVal > 0) {
+            if (todayVal > yesterdayVal) {
+                const pct = Math.round(((todayVal - yesterdayVal) / yesterdayVal) * 100);
+                return { up: true, text: `${pct}% vs yesterday` };
+            }
+        }
+        return undefined;
+    };
 
     const chartData = activity.map(a => ({
         day: new Date(a.date).toLocaleDateString('en', { weekday: 'short' }),
@@ -60,8 +74,8 @@ export default function Dashboard() {
 
             {/* Stat Cards */}
             <div className="stat-grid">
-                <StatCard icon={Footprints} label="Steps Today" value={todayData?.steps?.toLocaleString() ?? '–'} unit="Goal: 10,000 steps" color="var(--cyan)" delta={{ up: true, text: '12% vs yesterday' }} delay={0} />
-                <StatCard icon={Flame} label="Calories Burned" value={todayData?.calories?.toLocaleString() ?? '–'} unit="kcal" color="var(--rose)" delta={{ up: true, text: '8% vs yesterday' }} delay={.05} />
+                <StatCard icon={Footprints} label="Steps Today" value={todayData?.steps?.toLocaleString() ?? '–'} unit="Goal: 10,000 steps" color="var(--cyan)" delta={getDelta(todayData?.steps, yesterdayData?.steps)} delay={0} />
+                <StatCard icon={Flame} label="Calories Burned" value={todayData?.calories?.toLocaleString() ?? '–'} unit="kcal" color="var(--rose)" delta={getDelta(todayData?.calories, yesterdayData?.calories)} delay={.05} />
                 <StatCard icon={Heart} label="Heart Rate" value={`${todayData?.heartRate ?? '–'}`} unit="bpm — Normal range" color="var(--violet)" delay={.1} />
                 <StatCard icon={Droplets} label="Water Intake" value="1.8" unit="L — Target: 2.5 L" color="var(--sky)" delay={.15} />
                 <StatCard icon={Brain} label="Today's Mood" value={mood ? MOOD_LABELS[mood.mood] : '–'} unit={mood?.date} color={mood ? MOOD_COLORS[mood.mood] : 'var(--text-muted)'} delay={.2} />

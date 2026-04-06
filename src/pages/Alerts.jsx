@@ -1,26 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Bell, Pill, Activity, Calendar, Trophy, Check, CheckCheck, Settings } from 'lucide-react';
-import { getAlerts, markAlertRead, markAllRead } from '../services/healthService';
-
-const ICON_MAP = { medication: <Pill size={16} />, exercise: <Activity size={16} />, appointment: <Calendar size={16} />, achievement: <Trophy size={16} /> };
-const COLOR_MAP = { medication: 'var(--cyan)', exercise: 'var(--emerald)', appointment: 'var(--violet)', achievement: 'var(--amber)' };
-
-const NOTIF_SETTINGS = [
-    { id: 'medication', label: 'Medication Reminders', desc: 'Daily alerts for doses and supplements' },
-    { id: 'exercise', label: 'Exercise Reminders', desc: 'Reminders for scheduled workouts' },
-    { id: 'appointment', label: 'Appointment Alerts', desc: 'Upcoming sessions and health screenings' },
-    { id: 'achievement', label: 'Achievement Updates', desc: 'Celebration of personal milestones' },
-];
-
-const ACHIEVEMENTS = [
-    { icon: '🏆', title: '10K Steps Champion', desc: 'Hit 10,000 steps in a single day', earned: true },
-    { icon: '🥗', title: 'Nutrition Tracker', desc: 'Logged meals for 7 consecutive days', earned: true },
-    { icon: '🧘', title: 'Mindfulness Streak', desc: 'Meditated for 5 days in a row', earned: false },
-    { icon: '💧', title: 'Hydration Hero', desc: 'Hit water goal for 3 days', earned: true },
-    { icon: '📉', title: 'Weight Warrior', desc: 'Lost 2 kg toward your target', earned: false },
-    { icon: '❤️', title: 'Heart Health Star', desc: 'Maintained healthy HR for 14 days', earned: false },
-];
+import { Bell, Droplets, Target, Plus, Trash2, Clock, Settings } from 'lucide-react';
+import { getAlertSettings, saveAlertSettings } from '../services/healthService';
 
 function Toggle({ on, toggle }) {
     return (
@@ -33,115 +14,140 @@ function Toggle({ on, toggle }) {
 }
 
 export default function Alerts() {
-    const [alerts, setAlerts] = useState(getAlerts());
-    const [toggles, setToggles] = useState({ medication: true, exercise: true, appointment: true, achievement: true });
+    const [settings, setSettings] = useState(getAlertSettings());
+    const [newMeal, setNewMeal] = useState({ type: 'Lunch', time: '13:00' });
 
-    const unread = alerts.filter(a => !a.read).length;
+    // Auto-save whenever settings change
+    useEffect(() => {
+        saveAlertSettings(settings);
+    }, [settings]);
 
-    const handleRead = (id) => { markAlertRead(id); setAlerts(getAlerts()); };
-    const handleReadAll = () => { markAllRead(); setAlerts(getAlerts()); };
+    const updateWater = (updates) => setSettings(s => ({ ...s, water: { ...s.water, ...updates } }));
+    const toggleGoals = () => setSettings(s => ({ ...s, goals: { ...s.goals, enabled: !s.goals.enabled } }));
+    
+    const addMealAlert = () => {
+        if (!newMeal.type || !newMeal.time) return;
+        setSettings(s => ({
+            ...s,
+            meals: [...s.meals, { id: Date.now().toString(), ...newMeal }].sort((a, b) => a.time.localeCompare(b.time))
+        }));
+        setNewMeal({ type: '', time: '12:00' });
+    };
 
-    const timeAgo = (ts) => {
-        const diff = Date.now() - ts;
-        if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
-        if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
-        return `${Math.floor(diff / 86400000)}d ago`;
+    const deleteMealAlert = (id) => {
+        setSettings(s => ({
+            ...s,
+            meals: s.meals.filter(m => m.id !== id)
+        }));
     };
 
     return (
         <div>
-            <h1 className="page-title gradient-text">Personalized Alerts</h1>
-            <p className="page-subtitle">Stay on top of medications, workouts, appointments, and health milestones</p>
+            <h1 className="page-title gradient-text">Notification Settings</h1>
+            <p className="page-subtitle">Configure your personal daily reminders and active alerts</p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 24, marginBottom: 24 }}>
-                {/* Notification Feed */}
-                <motion.div className="glass-card p-6" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: .4 }}>
-                    <div className="flex items-center justify-between mb-4">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <p className="chart-card-title" style={{ marginBottom: 0 }}>🔔 Notifications</p>
-                            {unread > 0 && <span className="badge badge-rose">{unread} unread</span>}
-                        </div>
-                        <button className="btn-ghost" onClick={handleReadAll} style={{ padding: '6px 12px', fontSize: '.78rem' }}>
-                            <CheckCheck size={13} />Mark all read
-                        </button>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        {alerts.map((a, i) => {
-                            const color = COLOR_MAP[a.type] || 'var(--cyan)';
-                            return (
-                                <motion.div key={a.id}
-                                    initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * .04 }}
-                                    style={{
-                                        display: 'flex', alignItems: 'flex-start', gap: 12,
-                                        padding: '12px 14px', borderRadius: 10,
-                                        background: a.read ? 'rgba(255,255,255,.02)' : `${color}0f`,
-                                        border: `1px solid ${a.read ? 'var(--border)' : `${color}25`}`,
-                                        opacity: a.read ? 0.55 : 1,
-                                        transition: 'all .2s',
-                                    }}>
-                                    <div style={{ width: 32, height: 32, borderRadius: 8, background: `${color}18`, display: 'flex', alignItems: 'center', justifyContent: 'center', color, flexShrink: 0 }}>
-                                        {ICON_MAP[a.type]}
-                                    </div>
-                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                        <p style={{ fontWeight: 600, fontSize: '.875rem' }}>{a.title}</p>
-                                        <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 2 }}>{a.body}</p>
-                                        <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 4 }}>{timeAgo(a.ts)}</p>
-                                    </div>
-                                    {!a.read && (
-                                        <button onClick={() => handleRead(a.id)}
-                                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 4, flexShrink: 0 }}
-                                            title="Mark as read">
-                                            <Check size={14} />
-                                        </button>
-                                    )}
-                                </motion.div>
-                            );
-                        })}
-                    </div>
-                </motion.div>
-
-                {/* Notification Settings */}
-                <motion.div className="glass-card p-6" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: .4 }}>
-                    <p className="chart-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Settings size={16} />Notification Settings</p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                        {NOTIF_SETTINGS.map(n => (
-                            <div key={n.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--border)' }}>
-                                <div>
-                                    <p style={{ fontWeight: 600, fontSize: '.875rem' }}>{n.label}</p>
-                                    <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 2 }}>{n.desc}</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr)', gap: 24, marginTop: 24 }}>
+                
+                {/* Left Column: General Reminders */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                    
+                    {/* Hourly Water Break */}
+                    <motion.div className="glass-card p-6" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <div style={{ background: 'var(--sky)18', padding: 8, borderRadius: 10, color: 'var(--sky)' }}>
+                                    <Droplets size={20} />
                                 </div>
-                                <Toggle on={toggles[n.id]} toggle={() => setToggles({ ...toggles, [n.id]: !toggles[n.id] })} />
+                                <div>
+                                    <p style={{ fontWeight: 600, fontSize: '.95rem' }}>Hourly Water Break</p>
+                                    <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 2 }}>Reminds you to drink water every hour</p>
+                                </div>
                             </div>
-                        ))}
+                            <Toggle on={settings.water.enabled} toggle={() => updateWater({ enabled: !settings.water.enabled })} />
+                        </div>
+
+                        {settings.water.enabled && (
+                            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} style={{ overflow: 'hidden' }}>
+                                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                                    <div>
+                                        <label style={{ fontSize: '.75rem', color: 'var(--text-muted)' }}>Active From</label>
+                                        <input type="time" value={settings.water.start} onChange={e => updateWater({ start: e.target.value })} style={{ width: '100%', marginTop: 4 }} />
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '.75rem', color: 'var(--text-muted)' }}>Active Until</label>
+                                        <input type="time" value={settings.water.end} onChange={e => updateWater({ end: e.target.value })} style={{ width: '100%', marginTop: 4 }} />
+                                    </div>
+                                </div>
+                            </motion.div>
+                        )}
+                    </motion.div>
+
+                    {/* Goal Notifications */}
+                    <motion.div className="glass-card p-6" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <div style={{ background: 'var(--emerald)18', padding: 8, borderRadius: 10, color: 'var(--emerald)' }}>
+                                    <Target size={20} />
+                                </div>
+                                <div>
+                                    <p style={{ fontWeight: 600, fontSize: '.95rem' }}>Daily Goals Report</p>
+                                    <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 2 }}>Get evening status updates on your progress</p>
+                                </div>
+                            </div>
+                            <Toggle on={settings.goals.enabled} toggle={toggleGoals} />
+                        </div>
+                    </motion.div>
+                </div>
+
+                {/* Right Column: Meal Schedule */}
+                <motion.div className="glass-card p-6" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: .2 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+                        <div style={{ background: 'var(--amber)18', padding: 8, borderRadius: 10, color: 'var(--amber)' }}>
+                            <Bell size={20} />
+                        </div>
+                        <div>
+                            <p style={{ fontWeight: 600, fontSize: '.95rem' }}>Meal Time Alerts</p>
+                            <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 2 }}>Custom reminders for your scheduled meals</p>
+                        </div>
+                    </div>
+
+                    <div style={{ background: 'rgba(255,255,255,.02)', border: '1px solid var(--border)', borderRadius: 12, padding: 16, marginBottom: 20 }}>
+                        <p style={{ fontSize: '.8rem', fontWeight: 600, marginBottom: 10 }}>Add New Alert</p>
+                        <div style={{ display: 'flex', gap: 10 }}>
+                            <input type="text" placeholder="Meal Name (e.g. Breakfast)" value={newMeal.type} onChange={e => setNewMeal(n => ({...n, type: e.target.value}))} style={{ flex: 1 }} />
+                            <input type="time" value={newMeal.time} onChange={e => setNewMeal(n => ({...n, time: e.target.value}))} style={{ width: 120 }} />
+                            <button className="btn-primary" onClick={addMealAlert} disabled={!newMeal.type || !newMeal.time} style={{ padding: '0 14px' }}>
+                                <Plus size={16} />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <p style={{ fontSize: '.75rem', fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Configured Schedule</p>
+                        {settings.meals.length === 0 ? (
+                            <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
+                                <Settings size={28} style={{ opacity: 0.3, marginBottom: 8 }} />
+                                <p style={{ fontSize: '.85rem' }}>No meal alerts configured.</p>
+                            </div>
+                        ) : (
+                            settings.meals.map(m => (
+                                <div key={m.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', background: 'rgba(255,255,255,.03)', border: '1px solid var(--border)', borderRadius: 10 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                        <div style={{ color: 'var(--cyan)' }}><Clock size={16} /></div>
+                                        <div>
+                                            <p style={{ fontSize: '.9rem', fontWeight: 600 }}>{m.type}</p>
+                                            <p className="text-xs" style={{ color: 'var(--cyan)', marginTop: 2 }}>{m.time}</p>
+                                        </div>
+                                    </div>
+                                    <button onClick={() => deleteMealAlert(m.id)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 4 }}>
+                                        <Trash2 size={15} />
+                                    </button>
+                                </div>
+                            ))
+                        )}
                     </div>
                 </motion.div>
             </div>
-
-            {/* Achievements */}
-            <motion.div className="glass-card p-6" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .3 }}>
-                <p className="chart-card-title">🏆 Achievements & Milestones</p>
-                <div className="card-grid">
-                    {ACHIEVEMENTS.map((a, i) => (
-                        <motion.div key={i}
-                            initial={{ opacity: 0, scale: .95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * .07 }}
-                            className="glass-card p-4"
-                            style={{ opacity: a.earned ? 1 : 0.45, position: 'relative', overflow: 'hidden' }}>
-                            {a.earned && (
-                                <div style={{ position: 'absolute', top: 10, right: 10 }}>
-                                    <span className="badge badge-emerald">Earned</span>
-                                </div>
-                            )}
-                            <div style={{ fontSize: '2rem', marginBottom: 8 }}>{a.icon}</div>
-                            <p style={{ fontWeight: 700, fontSize: '.9rem', marginBottom: 4 }}>{a.title}</p>
-                            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{a.desc}</p>
-                            {!a.earned && <p className="text-xs" style={{ color: 'var(--violet)', marginTop: 8 }}>🔒 Not yet earned</p>}
-                            {a.earned && (
-                                <div style={{ height: 3, background: 'linear-gradient(90deg,var(--emerald),var(--teal))', borderRadius: 99, marginTop: 12 }} />
-                            )}
-                        </motion.div>
-                    ))}
-                </div>
-            </motion.div>
         </div>
     );
 }

@@ -42,7 +42,7 @@ export default function Login() {
             >
                 {/* Logo */}
                 <div className="login-logo" style={{ marginBottom: 20 }}>
-                    <img src="/logo.png" alt="Revline Logo" style={{ width: 120, height: 'auto', objectFit: 'contain' }} />
+                    <img src="/logo.png" alt="Healthy Horizon Logo" style={{ width: 120, height: 'auto', objectFit: 'contain' }} />
                 </div>
 
                 <h2 style={{ fontFamily: 'Inter, sans-serif', fontWeight: 800, fontSize: '2rem', marginBottom: 6, color: '#fff', textAlign: 'center' }}>

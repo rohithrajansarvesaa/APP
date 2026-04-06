@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
-import { saveProfile, markProfileSetup } from '../services/healthService';
+import { saveProfile, markProfileSetup, addGoal } from '../services/healthService';
 import { Heart, User, ChevronRight } from 'lucide-react';
 
-const STEPS = ['Basic Info', 'Body Metrics', 'Health Preferences'];
+const STEPS = ['Basic Info', 'Body Metrics', 'Health Preferences', 'Fitness Goals'];
 
 export default function Setup() {
     const { user } = useAuth();
@@ -22,6 +22,10 @@ export default function Setup() {
         bloodType: 'O+',
         dietPref: 'Balanced',
         fitnessLevel: 'Beginner',
+        dailySteps: 10000,
+        dailyCalorieIntake: 2000,
+        dailyCaloriesBurnt: 500,
+        waterIntake: 2.5,
     });
 
     const set = (field, value) => setForm(f => ({ ...f, [field]: value }));
@@ -32,6 +36,12 @@ export default function Setup() {
             height: Number(form.height),
             weight: Number(form.weight),
         });
+        
+        addGoal({ name: 'Daily Steps', current: 0, target: Number(form.dailySteps), unit: 'steps', type: 'daily' });
+        addGoal({ name: 'Calorie Intake', current: 0, target: Number(form.dailyCalorieIntake), unit: 'kcal', type: 'daily' });
+        addGoal({ name: 'Calories Burnt', current: 0, target: Number(form.dailyCaloriesBurnt), unit: 'kcal', type: 'daily' });
+        addGoal({ name: 'Water Intake', current: 0, target: Number(form.waterIntake), unit: 'L', type: 'daily' });
+
         markProfileSetup();
         navigate('/dashboard', { replace: true });
     };
@@ -39,6 +49,7 @@ export default function Setup() {
     const canNext = () => {
         if (step === 0) return form.name.trim() && form.dob;
         if (step === 1) return form.height && form.weight;
+        if (step === 3) return form.dailySteps && form.dailyCalorieIntake && form.dailyCaloriesBurnt && form.waterIntake;
         return true;
     };
 
@@ -59,10 +70,10 @@ export default function Setup() {
                 {/* Header */}
                 <div style={{ textAlign: 'center', marginBottom: 32 }}>
                     <div style={{ width: 52, height: 52, borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
-                        <img src="/logo.png" alt="Revline Logo" style={{ width: 52, height: 52, objectFit: 'contain', borderRadius: 16 }} />
+                        <img src="/logo.png" alt="Healthy Horizon Logo" style={{ width: 52, height: 52, objectFit: 'contain', borderRadius: 16 }} />
                     </div>
                     <h1 style={{ fontFamily: 'Outfit,sans-serif', fontWeight: 800, fontSize: '1.8rem' }}>
-                        Welcome to <span className="gradient-text">Revline</span>
+                        Welcome to <span className="gradient-text">Healthy Horizon</span>
                     </h1>
                     <p style={{ color: 'var(--text-secondary)', marginTop: 8, fontSize: '.9rem' }}>
                         Let's set up your profile — takes about 60 seconds
@@ -181,15 +192,44 @@ export default function Setup() {
                                     ))}
                                 </div>
                             </div>
+                        </motion.div>
+                    )}
+
+                    {/* Step 3 — Fitness Goals */}
+                    {step === 3 && (
+                        <motion.div key="step3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
+                            <p style={{ fontFamily: 'Outfit,sans-serif', fontWeight: 700, fontSize: '1.1rem', marginBottom: 20 }}>🎯 Fitness Goals</p>
+                            
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                                <div className="mb-4">
+                                    <label>Daily Steps Target</label>
+                                    <input type="number" value={form.dailySteps} onChange={e => set('dailySteps', e.target.value)} placeholder="10000" />
+                                </div>
+                                <div className="mb-4">
+                                    <label>Water Intake (L)</label>
+                                    <input type="number" step="0.1" value={form.waterIntake} onChange={e => set('waterIntake', e.target.value)} placeholder="2.5" />
+                                </div>
+                            </div>
+                            
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                                <div className="mb-4">
+                                    <label>Daily Calorie Intake (kcal)</label>
+                                    <input type="number" value={form.dailyCalorieIntake} onChange={e => set('dailyCalorieIntake', e.target.value)} placeholder="2000" />
+                                </div>
+                                <div className="mb-4">
+                                    <label>Calories Burnt (kcal)</label>
+                                    <input type="number" value={form.dailyCaloriesBurnt} onChange={e => set('dailyCaloriesBurnt', e.target.value)} placeholder="500" />
+                                </div>
+                            </div>
+
                             {/* Summary */}
-                            <div style={{ background: 'rgba(56,189,248,.05)', border: '1px solid rgba(56,189,248,.15)', borderRadius: 8, padding: '14px 16px' }}>
+                            <div style={{ background: 'rgba(56,189,248,.05)', border: '1px solid rgba(56,189,248,.15)', borderRadius: 8, padding: '14px 16px', marginTop: 8 }}>
                                 <p style={{ fontWeight: 600, fontSize: '.875rem', marginBottom: 8, color: 'var(--cyan)' }}>Profile Summary</p>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                                     {[
                                         ['Name', form.name],
                                         ['DOB', form.dob],
                                         ['Height / Weight', `${form.height} cm / ${form.weight} kg`],
-                                        ['Blood Type', form.bloodType],
                                         ['Diet', form.dietPref],
                                         ['Fitness Level', form.fitnessLevel],
                                     ].map(([k, v]) => (

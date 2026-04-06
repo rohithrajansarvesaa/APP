@@ -8,14 +8,7 @@ import { calculateNutrition } from '../services/aiService';
 const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const MACRO_COLORS = ['var(--cyan)', 'var(--teal)', 'var(--rose)'];
 
-const MEAL_PLANS = {
-    'Balanced': [{ name: 'Overnight Oats + Banana', cal: 380, meal: 'Breakfast' }, { name: 'Quinoa Chicken Bowl', cal: 520, meal: 'Lunch' }, { name: 'Grilled Salmon + Greens', cal: 480, meal: 'Dinner' }],
-    'Vegetarian': [{ name: 'Greek Yogurt Parfait', cal: 290, meal: 'Breakfast' }, { name: 'Lentil Soup + Whole Grain Bread', cal: 450, meal: 'Lunch' }, { name: 'Chickpea Curry + Brown Rice', cal: 510, meal: 'Dinner' }],
-    'Vegan': [{ name: 'Smoothie Bowl', cal: 320, meal: 'Breakfast' }, { name: 'Buddha Bowl', cal: 490, meal: 'Lunch' }, { name: 'Tofu Stir-Fry', cal: 430, meal: 'Dinner' }],
-    'Keto': [{ name: 'Bacon & Eggs', cal: 420, meal: 'Breakfast' }, { name: 'Avocado Tuna Salad', cal: 510, meal: 'Lunch' }, { name: 'Ribeye + Asparagus', cal: 620, meal: 'Dinner' }],
-    'Paleo': [{ name: 'Sweet Potato Hash', cal: 350, meal: 'Breakfast' }, { name: 'Grilled Chicken + Veggies', cal: 480, meal: 'Lunch' }, { name: 'Lamb Chops + Salad', cal: 550, meal: 'Dinner' }],
-    'Mediterranean': [{ name: 'Greek Omelette', cal: 370, meal: 'Breakfast' }, { name: 'Hummus & Pita + Salad', cal: 420, meal: 'Lunch' }, { name: 'Sea Bass + Roasted Vegetables', cal: 490, meal: 'Dinner' }],
-};
+
 
 const WORKOUTS = [
     { name: 'Full Body HIIT', level: 'Intermediate', duration: '30 min', calories: 320, url: 'https://www.youtube.com/watch?v=ml6cT4AZdqI', tags: ['cardio', 'strength'] },
@@ -32,9 +25,15 @@ export default function Nutrition() {
     const [meals, setMeals] = useState(getMeals());
     const [profile] = useState(getProfile());
     const [showModal, setShowModal] = useState(false);
-    const [form, setForm] = useState({ type: 'Breakfast', name: '' });
+    const [form, setForm] = useState({ type: 'Breakfast', name: '', quantity: '' });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+
+    useEffect(() => {
+        const handleUpdate = () => setMeals(getMeals());
+        window.addEventListener('nutrition-updated', handleUpdate);
+        return () => window.removeEventListener('nutrition-updated', handleUpdate);
+    }, []);
 
     const todayStr = new Date().toISOString().slice(0, 10);
     const todayMeals = meals.filter(m => m.date === todayStr);
@@ -55,12 +54,12 @@ export default function Nutrition() {
         setLoading(true);
         setError(null);
         try {
-            const macros = await calculateNutrition(form.name);
+            const macros = await calculateNutrition(form.name, form.quantity);
             const mealData = { type: form.type, name: form.name, ...macros };
             addMeal(mealData);
             setMeals(getMeals());
             setShowModal(false);
-            setForm({ type: 'Breakfast', name: '' });
+            setForm({ type: 'Breakfast', name: '', quantity: '' });
         } catch (err) {
             console.error(err);
             setError(err.message || 'Failed to fetch nutrition from AI.');
@@ -74,7 +73,7 @@ export default function Nutrition() {
         setMeals(getMeals());
     };
 
-    const plan = MEAL_PLANS[profile.dietPref] || MEAL_PLANS['Balanced'];
+
 
     return (
         <div>
@@ -163,19 +162,7 @@ export default function Nutrition() {
                 </motion.div>
             </div>
 
-            {/* Meal Plan */}
-            <motion.div className="glass-card p-6" style={{ marginBottom: 24 }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .3 }}>
-                <p className="chart-card-title">📋 Personalized Meal Plan — {profile.dietPref}</p>
-                <div className="card-grid">
-                    {plan.map((item, i) => (
-                        <div key={i} style={{ background: 'rgba(255,255,255,.04)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px' }}>
-                            <p style={{ fontSize: '.72rem', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--teal)', marginBottom: 4 }}>{item.meal}</p>
-                            <p style={{ fontWeight: 600, fontSize: '.9rem', marginBottom: 4 }}>{item.name}</p>
-                            <span className="badge badge-amber">~{item.cal} kcal</span>
-                        </div>
-                    ))}
-                </div>
-            </motion.div>
+
 
             {/* Workouts */}
             <motion.div className="glass-card p-6" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .35 }}>
@@ -218,6 +205,8 @@ export default function Nutrition() {
                                 </select></div>
                             <div><label>Food Name</label>
                                 <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Greek Salad" disabled={loading} /></div>
+                            <div><label>Quantity / Portion</label>
+                                <input value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} placeholder="e.g. 1 bowl, 200g, 2 slices" disabled={loading} /></div>
                             
                             {error && <p style={{ color: 'var(--rose)', fontSize: '.8rem', margin: 0 }}>{error}</p>}
                         </div>

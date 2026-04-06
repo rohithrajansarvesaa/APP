@@ -1,6 +1,8 @@
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+import Chatbot from '../Chatbot';
+import NotificationManager from '../NotificationManager';
 
 export default function DashboardLayout() {
     return (
@@ -12,6 +14,8 @@ export default function DashboardLayout() {
                     <Outlet />
                 </div>
             </div>
+            <Chatbot />
+            <NotificationManager />
         </div>
     );
 }
